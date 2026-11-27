@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>La Máquina de Reparar Palabras - 1° Primaria</title>
+    <!-- Tailwind CSS para diseño responsivo y moderno -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente legible e infantil (Fredoka y Nunito) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti para celebración al terminar nivel -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        /* Estilos personalizados para el juego didáctico infantil */
+        body {
+            font-family: 'Fredoka', 'Nunito', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #fef9c3 50%, #fce7f3 100%);
+            user-select: none;
+            -webkit-user-select: none;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+
+        /* Botones estilo juguete 3D */
+        .toy-btn {
+            transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18);
+        }
+        .toy-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 9px 0 rgba(0, 0, 0, 0.18);
+        }
+        .toy-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+        }
+
+        /* Fichas tipo taparrosca manipulables */
+        .bottle-cap {
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            font-weight: 800;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.2), inset 0 3px 6px rgba(255,255,255,0.6);
+            border: 4px dashed rgba(255,255,255,0.7);
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            cursor: pointer;
+        }
+        @media (max-width: 640px) {
+            .bottle-cap {
+                width: 52px;
+                height: 52px;
+                font-size: 1.65rem;
+            }
+        }
+        .bottle-cap:hover {
+            transform: scale(1.08) rotate(-3deg);
+        }
+        .bottle-cap:active {
+            transform: scale(0.95);
+        }
+
+        /* Animaciones divertidas */
+        @keyframes bounce-gentle {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-float {
+            animation: bounce-gentle 2.5s infinite ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-10px) rotate(-2deg); }
+            40% { transform: translateX(10px) rotate(2deg); }
+            60% { transform: translateX(-8px); }
+            80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.45s ease-in-out;
+        }
+
+        @keyframes pop-in {
+            0% { transform: scale(0.7); opacity: 0; }
+            80% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: pop-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Estilos de zonas de soltar (Drag & Drop) */
+        .drop-zone {
+            transition: all 0.25s ease;
+        }
+        .drop-zone.drag-over {
+            transform: scale(1.06);
+            box-shadow: 0 0 0 6px rgba(250, 204, 21, 0.8);
+        }
+        .dragging-card {
+            opacity: 0.75;
+            transform: scale(0.95) rotate(3deg);
+            cursor: grabbing !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between text-slate-800">
+
+    <!-- ==================== BARRA SUPERIOR ==================== -->
+    <header class="w-full bg-white/90 backdrop-blur-md shadow-md border-b-4 border-sky-300 px-4 py-3 flex items-center justify-between sticky top-0 z-30">
+        <!-- Botón Menú / Inicio -->
+        <button id="btn-home" onclick="goHome()" class="toy-btn bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold px-4 py-2 rounded-2xl flex items-center gap-2 text-lg border-2 border-amber-500">
+            <span class="text-2xl">🏠</span>
+            <span class="hidden sm:inline">Niveles</span>
+        </button>
+
+        <!-- Título / Indicador de Nivel -->
+        <div class="flex items-center gap-2 text-center">
+            <span class="text-2xl sm:text-3xl">🛠️</span>
+            <h1 id="header-title" class="text-xl sm:text-2xl font-extrabold text-sky-700 tracking-wide">
+                La Máquina de Reparar Palabras
+            </h1>
+        </div>
+
+        <!-- Contador de Estrellas y Control de Sonido -->
+        <div class="flex items-center gap-3">
+            <div class="bg-yellow-100 border-2 border-yellow-400 px-3 py-1.5 rounded-2xl flex items-center gap-1.5 shadow-inner">
+                <span class="text-2xl">⭐</span>
+                <span id="star-count" class="text-xl font-black text-yellow-700">0</span>
+            </div>
+            <button id="btn-mute" onclick="toggleMute()" title="Activar o desactivar sonido" class="toy-btn bg-sky-100 hover:bg-sky-200 text-sky-800 p-2.5 rounded-2xl border-2 border-sky-300 text-xl">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== CONTENEDOR PRINCIPAL ==================== -->
+    <main class="flex-grow flex flex-col items-center justify-center p-4 max-w-5xl w-full mx-auto">
+
+        <!-- 1. PANTALLA DE MENÚ / SELECTOR DE NIVELES -->
+        <section id="screen-menu" class="w-full text-center animate-pop">
+            <div class="bg-white/95 rounded-3xl p-6 sm:p-10 shadow-xl border-4 border-sky-300">
+                <div class="inline-block bg-sky-100 text-sky-700 font-bold px-4 py-1.5 rounded-full text-sm sm:text-base mb-3 border-2 border-sky-200">
+                    🕵️‍♂️ Juego de Lectoescritura • 1° Grado
+                </div>
+                <h2 class="text-3xl sm:text-5xl font-black text-slate-800 mb-3">
+                    ¡Hola, Detective de Palabras!
+                </h2>
+                <p class="text-lg sm:text-xl text-slate-600 font-semibold max-w-2xl mx-auto mb-8">
+                    Un monstruo travieso desordenó las letras. Ayúdanos a revisar las tarjetas y reparar las que tienen errores.
+                </p>
+
+                <!-- Tarjetas de los 3 Niveles -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Nivel 1 -->
+                    <button onclick="startLevel(1)" class="toy-btn bg-gradient-to-b from-emerald-400 to-emerald-500 text-white rounded-3xl p-6 border-4 border-emerald-600 flex flex-col items-center text-center group">
+                        <div class="bg-white/25 w-20 h-20 rounded-full flex items-center justify-center text-5xl mb-3 group-hover:scale-110 transition-transform">
+                            🦆
+                        </div>
+                        <span class="bg-emerald-700/50 px-3 py-1 rounded-full text-sm font-bold mb-1">NIVEL 1</span>
+                        <h3 class="text-2xl font-black mb-2">Caza-Vocales</h3>
+                        <p class="text-emerald-50 text-base font-medium">
+                            Palabras cortas, vocales y letras al revés.
+                        </p>
+                    </button>
+
+                    <!-- Nivel 2 -->
+                    <button onclick="startLevel(2)" class="toy-btn bg-gradient-to-b from-amber-400 to-orange-500 text-white rounded-3xl p-6 border-4 border-orange-600 flex flex-col items-center text-center group">
+                        <div class="bg-white/25 w-20 h-20 rounded-full flex items-center justify-center text-5xl mb-3 group-hover:scale-110 transition-transform">
+                            🐶
+                        </div>
+                        <span class="bg-orange-700/50 px-3 py-1 rounded-full text-sm font-bold mb-1">NIVEL 2</span>
+                        <h3 class="text-2xl font-black mb-2">Súper Ortografía</h3>
+                        <p class="text-amber-50 text-base font-medium">
+                            Letras traviesas: B/V, R/RR y C/S.
+                        </p>
+                    </button>
+
+                    <!-- Nivel 3 -->
+                    <button onclick="startLevel(3)" class="toy-btn bg-gradient-to-b from-purple-500 to-indigo-600 text-white rounded-3xl p-6 border-4 border-indigo-700 flex flex-col items-center text-center group">
+                        <div class="bg-white/25 w-20 h-20 rounded-full flex items-center justify-center text-5xl mb-3 group-hover:scale-110 transition-transform">
+                            🐱
+                        </div>
+                        <span class="bg-indigo-800/50 px-3 py-1 rounded-full text-sm font-bold mb-1">NIVEL 3</span>
+                        <h3 class="text-2xl font-black mb-2">Palabras Pegadas</h3>
+                        <p class="text-purple-100 text-base font-medium">
+                            Separa las palabras y lee oraciones cortas.
+                        </p>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. PANTALLA DE JUEGO PRINCIPAL -->
+        <section id="screen-game" class="hidden w-full flex-col items-center">
+            
+            <!-- Barra de Progreso del Nivel -->
+            <div class="w-full max-w-2xl mb-4 flex items-center gap-3">
+                <span id="progress-text" class="font-extrabold text-sky-800 text-lg whitespace-nowrap">Tarjeta 1 de 5</span>
+                <div class="w-full bg-white/80 h-5 rounded-full p-1 border-2 border-sky-300 shadow-inner">
+                    <div id="progress-bar" class="bg-gradient-to-r from-sky-400 to-emerald-400 h-full rounded-full transition-all duration-500" style="width: 20%"></div>
+                </div>
+            </div>
+
+            <!-- Globo de Instrucción con Botón de Voz -->
+            <div class="w-full max-w-2xl bg-white rounded-2xl p-3 sm:p-4 shadow-md border-2 border-sky-200 mb-5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <button onclick="speakInstruction()" class="toy-btn bg-sky-500 hover:bg-sky-400 text-white w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 border-2 border-sky-600" title="Escuchar instrucción">
+                        🗣️
+                    </button>
+                    <p id="instruction-text" class="text-lg sm:text-xl font-bold text-slate-700 leading-snug">
+                        Observa el dibujo y lee la palabra. ¿Está bien escrita?
+                    </p>
+                </div>
+            </div>
+
+            <!-- ==================== FASE 1: CLASIFICACIÓN (CORRECTO VS INCORRECTO) ==================== -->
+            <div id="phase-1" class="w-full flex flex-col items-center animate-pop">
+                
+                <!-- Tarjeta Central Arrastrable -->
+                <div id="draggable-card" draggable="true" class="bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border-4 border-sky-400 w-72 sm:w-80 flex flex-col items-center cursor-grab active:cursor-grabbing relative mb-6 select-none">
+                    <div class="absolute -top-3 bg-sky-500 text-white text-xs font-extrabold px-3 py-1 rounded-full uppercase tracking-wider shadow">
+                        Arrastra o elige abajo
+                    </div>
+
+                    <!-- Contenedor de Imagen / SVG / Emoji Gigante -->
+                    <div id="card-visual" class="w-36 h-36 sm:w-44 sm:h-44 bg-sky-50 rounded-2xl flex items-center justify-center mb-4 border-2 border-sky-100 shadow-inner">
+                        <!-- Se llena dinámicamente con SVG o Emoji -->
+                    </div>
+
+                    <!-- Palabra Escrita -->
+                    <div class="flex items-center gap-2 bg-amber-50 px-5 py-3 rounded-2xl border-2 border-amber-200 w-full justify-center">
+                        <span id="card-word" class="text-4xl sm:text-5xl font-black tracking-wider text-slate-800">
+                            PATO
+                        </span>
+                    </div>
+                    <span class="text-xs text-slate-400 font-bold mt-2">
+                        (Lee con cuidado cada letra)
+                    </span>
+                </div>
+
+                <!-- Dos Cajas / Buzones de Clasificación -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 w-full max-w-2xl">
+                    <!-- CAJA VERDE: CORRECTO -->
+                    <button id="zone-correct" onclick="handleClassification(true)" class="drop-zone toy-btn bg-gradient-to-b from-emerald-400 to-emerald-600 text-white rounded-3xl p-5 border-4 border-emerald-700 flex items-center justify-center gap-4">
+                        <div class="bg-white text-emerald-600 w-14 h-14 rounded-2xl flex items-center justify-center text-4xl font-black shadow">
+                            ✓
+                        </div>
+                        <div class="text-left">
+                            <div class="text-2xl sm:text-3xl font-black">¡CORRECTO!</div>
+                            <div class="text-emerald-100 font-bold text-sm sm:text-base">Palabras Sanas</div>
+                        </div>
+                    </button>
+
+                    <!-- CAJA ROJA: INCORRECTO -->
+                    <button id="zone-incorrect" onclick="handleClassification(false)" class="drop-zone toy-btn bg-gradient-to-b from-rose-500 to-red-600 text-white rounded-3xl p-5 border-4 border-red-800 flex items-center justify-center gap-4">
+                        <div class="bg-white text-rose-600 w-14 h-14 rounded-2xl flex items-center justify-center text-4xl font-black shadow">
+                            ✗
+                        </div>
+                        <div class="text-left">
+                            <div class="text-2xl sm:text-3xl font-black">¡INCORRECTO!</div>
+                            <div class="text-rose-100 font-bold text-sm sm:text-base">Hospital de Palabras</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ==================== FASE 2: TALLER DE REPARACIÓN MANIPULABLE ==================== -->
+            <div id="phase-2" class="hidden w-full max-w-3xl flex-col items-center animate-pop">
+                <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border-4 border-amber-400 w-full flex flex-col items-center">
+                    
+                    <div class="flex items-center gap-3 mb-4">
+                        <span class="bg-rose-100 text-rose-700 font-black px-4 py-1.5 rounded-full text-sm sm:text-base border-2 border-rose-300">
+                            🏥 HOSPITAL DE PALABRAS
+                        </span>
+                    </div>
+
+                    <!-- Referencia visual pequeña + Botón escuchar palabra correcta -->
+                    <div class="flex items-center gap-4 bg-sky-50 px-5 py-3 rounded-2xl border-2 border-sky-200 mb-6">
+                        <div id="repair-visual" class="w-16 h-16 flex items-center justify-center text-5xl">
+                            <!-- Emoji/SVG -->
+                        </div>
+                        <div>
+                            <p class="text-sm font-bold text-sky-700">Queremos escribir:</p>
+                            <button onclick="speakTargetWord()" class="toy-btn mt-1 bg-sky-500 hover:bg-sky-400 text-white font-bold px-4 py-1.5 rounded-xl flex items-center gap-2 text-base border-2 border-sky-600">
+                                <span>🔊 Escuchar palabra</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- MESA DE OPERACIONES: Fichas de la palabra actual -->
+                    <p id="repair-hint" class="text-center text-slate-600 font-bold text-base sm:text-lg mb-3">
+                        Toca la ficha equivocada o arrastra la letra correcta encima:
+                    </p>
+
+                    <div id="word-slots-container" class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 p-4 bg-slate-100 rounded-3xl border-4 border-dashed border-slate-300 min-h-[100px] w-full mb-6">
+                        <!-- Aquí se generan las taparroscas / bloques manipulables -->
+                    </div>
+
+                    <!-- BOTIQUÍN DE LETRAS Y HERRAMIENTAS -->
+                    <div class="w-full bg-amber-50 rounded-3xl p-4 sm:p-5 border-2 border-amber-300 flex flex-col items-center">
+                        <div class="flex items-center gap-2 mb-3">
+                            <span class="text-2xl">🧰</span>
+                            <span class="font-black text-amber-900 text-lg uppercase tracking-wide">Botiquín de Letras</span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-amber-800 font-bold mb-3 text-center">
+                            Arrastra una pieza hacia la palabra o haz clic para reparar:
+                        </p>
+                        <div id="toolbox-container" class="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+                            <!-- Aquí se generan las piezas de repuesto (letras, curita/borrador, separador) -->
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+        </section>
+
+        <!-- 3. PANTALLA DE NIVEL COMPLETADO -->
+        <section id="screen-complete" class="hidden w-full max-w-xl text-center animate-pop">
+            <div class="bg-white rounded-3xl p-8 sm:p-10 shadow-2xl border-4 border-yellow-400">
+                <div class="text-7xl mb-4 animate-float">🏆</div>
+                <h2 class="text-3xl sm:text-4xl font-black text-slate-800 mb-2">
+                    ¡Nivel Completado!
+                </h2>
+                <p class="text-lg sm:text-xl text-slate-600 font-bold mb-6">
+                    ¡Eres un súper detective de la lectura y escritura!
+                </p>
+                
+                <div class="bg-yellow-50 border-2 border-yellow-300 rounded-2xl p-4 mb-8 inline-flex items-center gap-3">
+                    <span class="text-4xl">⭐</span>
+                    <span class="text-2xl font-black text-yellow-800">Total de estrellas: <span id="final-stars">0</span></span>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                    <button onclick="goHome()" class="toy-btn bg-sky-500 hover:bg-sky-400 text-white font-black text-xl px-8 py-4 rounded-2xl border-2 border-sky-600">
+                        Elegir otro Nivel
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== NOTIFICACIÓN FLOTANTE (FEEDBACK AMIGABLE) ==================== -->
+    <div id="feedback-toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden">
+        <div id="feedback-box" class="px-6 py-4 rounded-3xl shadow-2xl border-4 flex items-center gap-3 text-white font-black text-lg sm:text-xl">
+            <span id="feedback-icon" class="text-3xl">🌟</span>
+            <span id="feedback-msg">¡Excelente trabajo!</span>
+        </div>
+    </div>
+
+    <!-- ==================== LÓGICA DEL JUEGO (JS) ==================== -->
+    <script>
+        // ==========================================
+        // 1. BANCO DE DATOS PEDAGÓGICOS (3 NIVELES)
+        // ==========================================
+        // Cada tarjeta define:
+        // - visual: Emoji gigante o SVG limpio para que nunca falle la imagen
+        // - shownWord: Lo que ve el niño inicialmente
+        // - targetWord: La palabra escrita correctamente
+        // - isCorrect: booleano (true = pasa directo, false = pasa a Fase 2 de reparación)
+        // - repairType: 'replace' (cambiar letra), 'insert' (agregar letra faltante), 'split' (separar palabras pegadas), 'swap' (ordenar letras invertidas)
+        // - initialTiles: Arreglo de fichas que aparecen en la mesa de operaciones
+        // - solutionTiles: Arreglo esperado al terminar de reparar
+        // - toolbox: Piezas disponibles en el botiquín
+        // - hint: Pista amable para el niño
+
+        const LEVELS_DATA = {
+            1: [
+                {
+                    id: '1-1',
+                    visual: '🦆',
+                    shownWord: 'PATO',
+                    targetWord: 'PATO',
+                    isCorrect: true,
+                    hint: '¡Muy bien! P-A-T-O está escrita perfectamente.'
+                },
+                {
+                    id: '1-2',
+                    visual: `<svg viewBox="0 0 120 120" class="w-28 h-28"><rect x="15" y="45" width="90" height="14" rx="5" fill="#d97706"/><rect x="25" y="59" width="12" height="45" rx="3" fill="#92400e"/><rect x="83" y="59" width="12" height="45" rx="3" fill="#92400e"/><rect x="38" y="59" width="8" height="32" rx="2" fill="#b45309"/><rect x="74" y="59" width="8" height="32" rx="2" fill="#b45309"/></svg>`,
+                    shownWord: 'MASA',
+                    targetWord: 'MESA',
+                    isCorrect: false,
+                    repairType: 'replace',
+                    initialTiles: ['M', 'A', 'S', 'A'],
+                    solutionTiles: ['M', 'E', 'S', 'A'],
+                    toolbox: ['E', 'I', 'O'],
+                    hint: '¡Es una MESA! Cambia la primera A por la letra E.'
+                },
+                {
+                    id: '1-3',
+                    visual: '☀️',
+                    shownWord: 'LOS',
+                    targetWord: 'SOL',
+                    isCorrect: false,
+                    repairType: 'replace',
+                    initialTiles: ['L', 'O', 'S'],
+                    solutionTiles: ['S', 'O', 'L'],
+                    toolbox: ['S', 'L', 'M'],
+                    hint: '¡Las letras se voltearon! Empieza con S y termina con L: S-O-L.'
+                },
+                {
+                    id: '1-4',
+                    visual: '🌙',
+                    shownWord: 'LUNA',
+                    targetWord: 'LUNA',
+                    isCorrect: true,
+                    hint: '¡Exacto! L-U-N-A es una palabra sana.'
+                },
+                {
+                    id: '1-5',
+                    visual: '🐻',
+                    shownWord: 'OSA',
+                    targetWord: 'OSO',
+                    isCorrect: false,
+                    repairType: 'replace',
+                    initialTiles: ['O', 'S', 'A'],
+                    solutionTiles: ['O', 'S', 'O'],
+                    toolbox: ['O', 'E', 'U'],
+                    hint: 'Queremos escribir OSO. Cambia la última letra por la O.'
+                }
+            ],
+            2: [
+                {
+                    id: '2-1',
+                    visual: '🐄',
+                    shownWord: 'BACA',
+                    targetWord: 'VACA',
+                    isCorrect: false,
+                    repairType: 'replace',
+                    initialTiles: ['B', 'A', 'C', 'A'],
+                    solutionTiles: ['V', 'A', 'C', 'A'],
+                    toolbox: ['V', 'P', 'S'],
+                    hint: '¡VACA se escribe con V de vaca! Cambia la B por la V.'
+                },
+                {
+                    id: '2-2',
+                    visual: '🐶',
+                    shownWord: 'PERO',
+                    targetWord: 'PERRO',
+                    isCorrect: false,
+                    repairType: 'insert',
+                    initialTiles: ['P', 'E', 'R', '_', 'O'],
+                    solutionTiles: ['P', 'E', 'R', 'R', 'O'],
+                    toolbox: ['R', 'L', 'S'],
+                    hint: 'Para que suene fuerte pe-rro necesita dos R. ¡Pon la R que falta!'
+                },
+                {
+                    id: '2-3',
+                    visual: '🏠',
+                    shownWord: 'CASA',
+                    targetWord: 'CASA',
+                    isCorrect: true,
+                    hint: '¡Genial! C-A-S-A está muy bien escrita.'
+                },
+                {
+                    id: '2-4',
+                    visual: '🍎',
+                    shownWord: 'MANSANA',
+                    targetWord: 'MANZANA',
+                    isCorrect: false,
+                    repairType: 'replace',
+                    initialTiles: ['M', 'A', 'N', 'S', 'A', 'N', 'A'],
+                    solutionTiles: ['M', 'A', 'N', 'Z', 'A', 'N', 'A'],
+                    toolbox: ['Z', 'C', 'B'],
+                    hint: 'MANZANA lleva la letra Z. Cambia la S por la Z.'
+                },
+                {
+                    id: '2-5',
+                    visual: '👢',
+                    shownWord: 'VOTA',
+                    targetWord: 'BOTA',
+                    isCorrect: false,
+                    repairType: 'replace',
+                    initialTiles: ['V', 'O', 'T', 'A'],
+                    solutionTiles: ['B', 'O', 'T', 'A'],
+                    toolbox: ['B', 'D', 'P'],
+                    hint: 'BOTA de zapato se escribe con B. Cambia la V por la B.'
+                }
+            ],
+            3: [
+                {
+                    id: '3-1',
+                    visual: '🐱',
+                    shownWord: 'ELGATO',
+                    targetWord: 'EL GATO',
+                    isCorrect: false,
+                    repairType: 'split',
+                    initialTiles: ['EL', 'GATO'],
+                    solutionTiles: ['EL', '␣', 'GATO'],
+                    toolbox: ['␣ SEPARAR'],
+                    hint: '¡Las palabras están pegadas! Usa el separador entre EL y GATO.'
+                },
+                {
+                    id: '3-2',
+                    visual: '👧',
+                    shownWord: 'LA NIÑA',
+                    targetWord: 'LA NIÑA',
+                    isCorrect: true,
+                    hint: '¡Perfecto! Tienen su espacio correcto: LA NIÑA.'
+                },
+                {
+                    id: '3-3',
+                    visual: '👩‍👦',
+                    shownWord: 'MIMAMÁ',
+                    targetWord: 'MI MAMÁ',
+                    isCorrect: false,
+                    repairType: 'split',
+                    initialTiles: ['MI', 'MAMÁ'],
+                    solutionTiles: ['MI', '␣', 'MAMÁ'],
+                    toolbox: ['␣ SEPARAR'],
+                    hint: 'Separa las dos palabras: MI y MAMÁ.'
+                },
+                {
+                    id: '3-4',
+                    visual: '🐟',
+                    shownWord: 'ELPES',
+                    targetWord: 'EL PEZ',
+                    isCorrect: false,
+                    repairType: 'replace',
+                    initialTiles: ['EL', 'P', 'E', 'S'],
+                    solutionTiles: ['EL', 'P', 'E', 'Z'],
+                    toolbox: ['Z', 'C', 'R'],
+                    hint: 'PEZ termina con la letra Z. Cambia la S por la Z.'
+                },
+                {
+                    id: '3-5',
+                    visual: '🐸',
+                    shownWord: 'LA RANA',
+                    targetWord: 'LA RANA',
+                    isCorrect: true,
+                    hint: '¡Excelente lectura! LA RANA está bien escrita.'
+                }
+            ]
+        };
+
+        // ==========================================
+        // 2. ESTADO GLOBAL DEL JUEGO
+        // ==========================================
+        let currentLevel = 1;
+        let currentIndex = 0;
+        let stars = 0;
+        let isMuted = false;
+        let currentTiles = [];
+        let selectedSlotIndex = null;
+        let draggedToolValue = null;
+
+        // ==========================================
+        // 3. MOTOR DE SONIDO (WEB AUDIO API + VOZ)
+        // ==========================================
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playTone(freq, type = 'sine', duration = 0.15, delay = 0) {
+            if (isMuted) return;
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+                gain.gain.setValueAtTime(0.18, audioCtx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(audioCtx.currentTime + delay);
+                osc.stop(audioCtx.currentTime + delay + duration);
+            } catch (e) {
+                console.warn('Audio no soportado:', e);
+            }
+        }
+
+        function playSoundSuccess() {
+            playTone(523.25, 'triangle', 0.15, 0);    // Do
+            playTone(659.25, 'triangle', 0.15, 0.12); // Mi
+            playTone(783.99, 'triangle', 0.25, 0.24); // Sol
+            playTone(1046.5, 'triangle', 0.4, 0.38);  // Do alto
+        }
+
+        function playSoundStep() {
+            playTone(440, 'sine', 0.12, 0);
+            playTone(587.33, 'sine', 0.2, 0.1);
+        }
+
+        function playSoundError() {
+            playTone(220, 'sawtooth', 0.2, 0);
+            playTone(185, 'sawtooth', 0.3, 0.15);
+        }
+
+        function playSoundClick() {
+            playTone(600, 'sine', 0.06, 0);
+        }
+
+        // Síntesis de voz en español (SpeechSynthesis)
+        function speak(text) {
+            if (isMuted || !('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'es-MX';
+            utterance.rate = 0.92; // Un poco más pausado para niños de 1° grado
+            utterance.pitch = 1.1; // Tono amigable
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            document.getElementById('btn-mute').textContent = isMuted ? '🔇' : '🔊';
+            if (isMuted && 'speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+        }
+
+        // ==========================================
+        // 4. NAVEGACIÓN Y CONTROL DE PANTALLAS
+        // ==========================================
+        function showScreen(screenId) {
+            ['screen-menu', 'screen-game', 'screen-complete'].forEach(id => {
+                const el = document.getElementById(id);
+                if (id === screenId) {
+                    el.classList.remove('hidden');
+                    el.classList.add('flex');
+                } else {
+                    el.classList.add('hidden');
+                    el.classList.remove('flex');
+                }
+            });
+        }
+
+        function goHome() {
+            playSoundClick();
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            document.getElementById('header-title').textContent = 'La Máquina de Reparar Palabras';
+            showScreen('screen-menu');
+        }
+
+        function startLevel(levelNum) {
+            playSoundClick();
+            currentLevel = levelNum;
+            currentIndex = 0;
+            const levelNames = {
+                1: 'Nivel 1: Caza-Vocales',
+                2: 'Nivel 2: Súper Ortografía',
+                3: 'Nivel 3: Palabras Pegadas'
+            };
+            document.getElementById('header-title').textContent = levelNames[levelNum];
+            showScreen('screen-game');
+            loadCard();
+        }
+
+        // ==========================================
+        // 5. FASE 1: CLASIFICACIÓN (CORRECTO/INCORRECTO)
+        // ==========================================
+        function loadCard() {
+            const cards = LEVELS_DATA[currentLevel];
+            const card = cards[currentIndex];
+
+            // Actualizar barra de progreso
+            document.getElementById('progress-text').textContent = `Tarjeta ${currentIndex + 1} de ${cards.length}`;
+            const pct = ((currentIndex + 1) / cards.length) * 100;
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+
+            // Mostrar Fase 1 y ocultar Fase 2
+            document.getElementById('phase-1').classList.remove('hidden');
+            document.getElementById('phase-1').classList.add('flex');
+            document.getElementById('phase-2').classList.add('hidden');
+            document.getElementById('phase-2').classList.remove('flex');
+
+            // Instrucción
+            const instr = 'Observa el dibujo y lee la palabra. ¿Está bien escrita?';
+            document.getElementById('instruction-text').textContent = instr;
+            speak(instr);
+
+            // Renderizar visual (Emoji gigante o SVG)
+            const visualContainer = document.getElementById('card-visual');
+            if (card.visual.startsWith('<svg')) {
+                visualContainer.innerHTML = card.visual;
+            } else {
+                visualContainer.innerHTML = `<span class="text-7xl sm:text-8xl select-none">${card.visual}</span>`;
+            }
+
+            // Renderizar palabra
+            document.getElementById('card-word').textContent = card.shownWord;
+        }
+
+        function speakInstruction() {
+            playSoundClick();
+            const text = document.getElementById('instruction-text').textContent;
+            speak(text);
+        }
+
+        function speakTargetWord() {
+            playSoundClick();
+            const card = LEVELS_DATA[currentLevel][currentIndex];
+            speak(card.targetWord.toLowerCase());
+        }
+
+        // Configurar eventos Drag & Drop para la tarjeta de Fase 1
+        const draggableCard = document.getElementById('draggable-card');
+        const zoneCorrect = document.getElementById('zone-correct');
+        const zoneIncorrect = document.getElementById('zone-incorrect');
+
+        draggableCard.addEventListener('dragstart', (e) => {
+            draggableCard.classList.add('dragging-card');
+            e.dataTransfer.setData('text/plain', 'card');
+        });
+
+        draggableCard.addEventListener('dragend', () => {
+            draggableCard.classList.remove('dragging-card');
+        });
+
+        [zoneCorrect, zoneIncorrect].forEach(zone => {
+            zone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                zone.classList.add('drag-over');
+            });
+            zone.addEventListener('dragleave', () => {
+                zone.classList.remove('drag-over');
+            });
+            zone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                zone.classList.remove('drag-over');
+                const isUserSayingCorrect = (zone.id === 'zone-correct');
+                handleClassification(isUserSayingCorrect);
+            });
+        });
+
+        function handleClassification(userSaidCorrect) {
+            const card = LEVELS_DATA[currentLevel][currentIndex];
+
+            if (userSaidCorrect === card.isCorrect) {
+                // ¡ACIERTO EN LA CLASIFICACIÓN!
+                if (card.isCorrect) {
+                    // Era correcta: Gana estrella directo
+                    playSoundSuccess();
+                    addStar();
+                    showFeedback('¡Muy bien! Es una palabra sana.', '🌟', 'bg-emerald-500 border-emerald-700');
+                    speak(`¡Muy bien! ${card.targetWord.toLowerCase()} está bien escrita.`);
+                    setTimeout(nextCard, 1800);
+                } else {
+                    // Era incorrecta: Pasa a Fase 2 (¡A Reparar!)
+                    playSoundStep();
+                    showFeedback('¡Buen ojo de detective! Vamos a repararla.', '🛠️', 'bg-amber-500 border-amber-700');
+                    speak('¡Buen ojo! Tiene un error. Vamos a repararla.');
+                    setTimeout(startRepairPhase, 1100);
+                }
+            } else {
+                // SE EQUIVOCÓ EN LA CLASIFICACIÓN (Pista amable sin penalizar)
+                playSoundError();
+                draggableCard.classList.remove('animate-shake');
+                void draggableCard.offsetWidth; // Reiniciar animación
+                draggableCard.classList.add('animate-shake');
+
+                const msg = userSaidCorrect
+                    ? '¡Fíjate bien! El monstruo escondió un error en las letras.'
+                    : '¡Obsérvala bien! Esta palabra sí está escrita correctamente.';
+                showFeedback(msg, '🤔', 'bg-sky-600 border-sky-800');
+                speak(msg);
+            }
+        }
+
+        // ==========================================
+        // 6. FASE 2: TALLER DE REPARACIÓN MANIPULABLE
+        // ==========================================
+        function startRepairPhase() {
+            const card = LEVELS_DATA[currentLevel][currentIndex];
+
+            document.getElementById('phase-1').classList.add('hidden');
+            document.getElementById('phase-1').classList.remove('flex');
+            document.getElementById('phase-2').classList.remove('hidden');
+            document.getElementById('phase-2').classList.add('flex');
+
+            const instr = `Repara la palabra para que diga: ${card.targetWord}`;
+            document.getElementById('instruction-text').textContent = instr;
+            document.getElementById('repair-hint').textContent = card.hint;
+
+            // Visual de referencia
+            const repairVisual = document.getElementById('repair-visual');
+            if (card.visual.startsWith('<svg')) {
+                repairVisual.innerHTML = card.visual;
+            } else {
+                repairVisual.innerHTML = `<span>${card.visual}</span>`;
+            }
+
+            // Clonar fichas iniciales
+            currentTiles = [...card.initialTiles];
+            selectedSlotIndex = null;
+
+            renderRepairBoard();
+        }
+
+        function renderRepairBoard() {
+            const card = LEVELS_DATA[currentLevel][currentIndex];
+            const slotsContainer = document.getElementById('word-slots-container');
+            const toolboxContainer = document.getElementById('toolbox-container');
+
+            slotsContainer.innerHTML = '';
+            toolboxContainer.innerHTML = '';
+
+            // CASO ESPECIAL: SEPARAR PALABRAS PEGADAS (Nivel 3)
+            if (card.repairType === 'split') {
+                currentTiles.forEach((wordPart, idx) => {
+                    const block = document.createElement('div');
+                    block.className = 'px-5 py-3 rounded-2xl bg-sky-500 text-white font-black text-3xl sm:text-4xl shadow-md border-4 border-sky-700';
+                    block.textContent = wordPart;
+                    slotsContainer.appendChild(block);
+
+                    // Entre palabra y palabra poner zona para el separador
+                    if (idx === 0) {
+                        const gapZone = document.createElement('div');
+                        gapZone.className = 'w-14 h-16 rounded-2xl border-4 border-dashed border-amber-400 bg-amber-50 flex items-center justify-center text-amber-500 font-black text-2xl cursor-pointer hover:bg-amber-100 transition';
+                        gapZone.textContent = '?';
+                        gapZone.title = 'Coloca aquí el separador';
+
+                        // Permitir clic o soltar
+                        gapZone.onclick = () => completeSplitRepair();
+                        gapZone.ondragover = (e) => { e.preventDefault(); gapZone.classList.add('scale-110', 'bg-amber-200'); };
+                        gapZone.ondragleave = () => gapZone.classList.remove('scale-110', 'bg-amber-200');
+                        gapZone.ondrop = (e) => { e.preventDefault(); completeSplitRepair(); };
+
+                        slotsContainer.appendChild(gapZone);
+                    }
+                });
+
+                // Botón / Pieza de Separador en el botiquín
+                const sepBtn = document.createElement('button');
+                sepBtn.draggable = true;
+                sepBtn.className = 'toy-btn bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-xl px-6 py-3 rounded-2xl border-4 border-amber-600 flex items-center gap-2 cursor-grab';
+                sepBtn.innerHTML = '<span>✂️</span> <span>Separar Palabras</span>';
+                sepBtn.onclick = () => completeSplitRepair();
+                sepBtn.ondragstart = () => { draggedToolValue = 'SPLIT'; };
+                toolboxContainer.appendChild(sepBtn);
+                return;
+            }
+
+            // CASO GENERAL: REEMPLAZAR O INSERTAR LETRA (Taparroscas)
+            const capColors = [
+                'bg-sky-500 text-white',
+                'bg-emerald-500 text-white',
+                'bg-purple-500 text-white',
+                'bg-orange-500 text-white',
+                'bg-pink-500 text-white',
+                'bg-indigo-500 text-white',
+                'bg-teal-500 text-white'
+            ];
+
+            currentTiles.forEach((letter, index) => {
+                const isCorrectHere = (letter === card.solutionTiles[index]);
+                const isEmptySlot = (letter === '_');
+
+                const tileBtn = document.createElement('button');
+                let baseClasses = 'bottle-cap ';
+
+                if (isEmptySlot) {
+                    baseClasses += 'bg-amber-100 text-amber-500 border-amber-400 animate-pulse';
+                } else if (!isCorrectHere) {
+                    // Resaltar sutilmente si está seleccionada o permitir interactuar
+                    baseClasses += 'bg-rose-500 text-white ring-4 ring-rose-300';
+                } else {
+                    baseClasses += capColors[index % capColors.length];
+                }
+
+                if (selectedSlotIndex === index) {
+                    baseClasses += ' ring-4 ring-yellow-400 scale-110';
+                }
+
+                tileBtn.className = baseClasses;
+                tileBtn.textContent = isEmptySlot ? '?' : letter;
+
+                // Permitir hacer clic para seleccionar la ficha que se quiere cambiar
+                tileBtn.onclick = () => {
+                    playSoundClick();
+                    selectedSlotIndex = index;
+                    renderRepairBoard();
+                };
+
+                // Permitir arrastrar y soltar letra del botiquín encima de esta ficha
+                tileBtn.ondragover = (e) => {
+                    e.preventDefault();
+                    tileBtn.classList.add('scale-110', 'ring-4', 'ring-yellow-400');
+                };
+                tileBtn.ondragleave = () => {
+                    tileBtn.classList.remove('scale-110', 'ring-4', 'ring-yellow-400');
+                };
+                tileBtn.ondrop = (e) => {
+                    e.preventDefault();
+                    if (draggedToolValue) {
+                        applyLetterToSlot(index, draggedToolValue);
+                    }
+                };
+
+                slotsContainer.appendChild(tileBtn);
+            });
+
+            // Renderizar piezas del Botiquín de Letras
+            card.toolbox.forEach((toolLetter) => {
+                const toolCap = document.createElement('button');
+                toolCap.draggable = true;
+                toolCap.className = 'bottle-cap bg-yellow-400 hover:bg-yellow-300 text-slate-900 border-yellow-600 cursor-grab active:cursor-grabbing';
+                toolCap.textContent = toolLetter;
+
+                // Al arrastrar
+                toolCap.ondragstart = () => {
+                    draggedToolValue = toolLetter;
+                };
+
+                // Al hacer clic (si hay un espacio seleccionado, o busca automáticamente el espacio equivocado)
+                toolCap.onclick = () => {
+                    playSoundClick();
+                    let targetIdx = selectedSlotIndex;
+                    if (targetIdx === null) {
+                        // Buscar automáticamente la primera posición donde haya un error o espacio vacío
+                        targetIdx = currentTiles.findIndex((val, i) => val !== card.solutionTiles[i]);
+                    }
+                    if (targetIdx !== -1) {
+                        applyLetterToSlot(targetIdx, toolLetter);
+                    }
+                };
+
+                toolboxContainer.appendChild(toolCap);
+            });
+        }
+
+        function applyLetterToSlot(slotIndex, letter) {
+            const card = LEVELS_DATA[currentLevel][currentIndex];
+            const expectedLetter = card.solutionTiles[slotIndex];
+
+            if (letter === expectedLetter) {
+                // ¡Letra correcta colocada!
+                currentTiles[slotIndex] = letter;
+                selectedSlotIndex = null;
+                playSoundStep();
+                renderRepairBoard();
+
+                // Verificar si toda la palabra ya está reparada
+                const isAllRepaired = currentTiles.every((val, i) => val === card.solutionTiles[i]);
+                if (isAllRepaired) {
+                    finishRepairSuccess();
+                }
+            } else {
+                // Letra incorrecta para esa posición
+                playSoundError();
+                showFeedback(`La letra "${letter}" no va ahí. ¡Intenta con otra!`, '🔍', 'bg-rose-500 border-rose-700');
+                speak(`Esa letra no va ahí. Intenta con otra.`);
+            }
+        }
+
+        function completeSplitRepair() {
+            const slotsContainer = document.getElementById('word-slots-container');
+            const card = LEVELS_DATA[currentLevel][currentIndex];
+            const parts = card.targetWord.split(' ');
+
+            slotsContainer.innerHTML = `
+                <div class="px-5 py-3 rounded-2xl bg-emerald-500 text-white font-black text-3xl sm:text-4xl shadow-md border-4 border-emerald-700 animate-pop">${parts[0]}</div>
+                <div class="w-10 flex items-center justify-center text-3xl">✨</div>
+                <div class="px-5 py-3 rounded-2xl bg-emerald-500 text-white font-black text-3xl sm:text-4xl shadow-md border-4 border-emerald-700 animate-pop">${parts[1]}</div>
+            `;
+            finishRepairSuccess();
+        }
+
+        function finishRepairSuccess() {
+            const card = LEVELS_DATA[currentLevel][currentIndex];
+            playSoundSuccess();
+            addStar();
+
+            // Iluminar contenedor en verde
+            const slotsContainer = document.getElementById('word-slots-container');
+            slotsContainer.classList.remove('bg-slate-100', 'border-slate-300');
+            slotsContainer.classList.add('bg-emerald-100', 'border-emerald-500');
+
+            showFeedback(`¡Palabra reparada: ${card.targetWord}!`, '🎉', 'bg-emerald-500 border-emerald-700');
+            speak(`¡Excelente! Ahora dice: ${card.targetWord.toLowerCase()}`);
+
+            setTimeout(nextCard, 2200);
+        }
+
+        // ==========================================
+        // 7. AVANCE DE TARJETAS Y CELEBRACIÓN FINAL
+        // ==========================================
+        function nextCard() {
+            const cards = LEVELS_DATA[currentLevel];
+            currentIndex++;
+
+            if (currentIndex < cards.length) {
+                loadCard();
+            } else {
+                // Nivel terminado
+                document.getElementById('final-stars').textContent = stars;
+                showScreen('screen-complete');
+                playSoundSuccess();
+                speak('¡Felicidades! Completaste todo el nivel. Eres un gran detective de palabras.');
+
+                // Lanzar confeti si la librería cargó
+                if (typeof confetti === 'function') {
+                    confetti({
+                        particleCount: 100,
+                        spread: 70,
+                        origin: { y: 0.6 }
+                    });
+                }
+            }
+        }
+
+        function addStar() {
+            stars++;
+            const starEl = document.getElementById('star-count');
+            starEl.textContent = stars;
+            starEl.parentElement.classList.add('scale-125');
+            setTimeout(() => starEl.parentElement.classList.remove('scale-125'), 300);
+        }
+
+        let toastTimeout = null;
+        function showFeedback(message, icon, colorClasses) {
+            const toast = document.getElementById('feedback-toast');
+            const box = document.getElementById('feedback-box');
+            document.getElementById('feedback-msg').textContent = message;
+            document.getElementById('feedback-icon').textContent = icon;
+
+            box.className = `px-6 py-4 rounded-3xl shadow-2xl border-4 flex items-center gap-3 text-white font-black text-lg sm:text-xl ${colorClasses}`;
+            toast.classList.remove('hidden');
+            toast.classList.add('animate-pop');
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2500);
+        }
+    </script>
+</body>
+</html>
